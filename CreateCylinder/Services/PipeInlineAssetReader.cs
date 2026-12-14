@@ -80,7 +80,7 @@ namespace CreateCylinder.Services
                 Dictionary<string, string> props = GetDataManagerProperties(dlm, asset);
 
                 // 3.2. Không có thuộc tính Length => không phải flange / valve
-                if (!props.TryGetValue(PropLength, out string? lengthText))
+                if (!props.ContainsKey(PropLength))
                 {
                     ed.WriteMessage("\nĐối tượng đã chọn không phải là flange hoặc valve (không có thuộc tính Length).");
                     return ReadStatus.NotFlangeOrValve;
@@ -91,10 +91,10 @@ namespace CreateCylinder.Services
                     ObjectId = id,
                     Handle = asset.Handle.ToString(),
                     ClassName = SafeGetClassName(dlm, id),
-                    MatchingPipeOd = ToDouble(GetOrEmpty(props, PropMatchingPipeOd)),
-                    Length = ToDouble(lengthText),
-                    InsulationThickness = ToDouble(GetOrEmpty(props, PropInsulationThickness)),   // "" => 0
-                    FlangeThickness = ToDouble(GetOrEmpty(props, PropFlangeThickness)),           // "" => 0
+                    MatchingPipeOd = ReadNumber(ed, props, PropMatchingPipeOd),
+                    Length = ReadNumber(ed, props, PropLength),
+                    InsulationThickness = ReadNumber(ed, props, PropInsulationThickness),   // "" => 0
+                    FlangeThickness = ReadNumber(ed, props, PropFlangeThickness),           // "" => 0
                     Position = asset.Position,
                     CenterOfGravity = asset.CenterOfGravity,
                 };
@@ -135,8 +135,18 @@ namespace CreateCylinder.Services
             catch (System.Exception) { return string.Empty; }
         }
 
-        private static string GetOrEmpty(Dictionary<string, string> props, string name)
-            => props.TryGetValue(name, out string? v) ? v : string.Empty;
+        /// <summary>
+        /// Đọc một thuộc tính số. Thiếu hoặc rỗng => 0.
+        /// Nếu giá trị có chữ (ví dụ đơn vị) hoặc không đọc được thì in cảnh báo để người dùng kiểm tra.
+        /// </summary>
+        private static double ReadNumber(Editor ed, Dictionary<string, string> props, string name)
+        {
+            string text = props.TryGetValue(name, out string? v) ? v : string.Empty;
+            double value = ToDouble(text, out bool exact);
+            if (!exact)
+                ed.WriteMessage($"\n  Cảnh báo: {name} = \"{text}\" không phải số thuần, đã hiểu là {value.ToString(CultureInfo.InvariantCulture)}.");
+            return value;
+        }
 
         private static readonly Regex NumberRegex =
             new Regex(@"[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?", RegexOptions.Compiled);
@@ -145,8 +155,10 @@ namespace CreateCylinder.Services
         /// Chuyển chuỗi thành số. Chuỗi rỗng / không phải số => 0.
         /// Chấp nhận chuỗi có kèm đơn vị, ví dụ "6.35 mm".
         /// </summary>
-        public static double ToDouble(string? text)
+        /// <param name="exact">true nếu chuỗi rỗng hoặc là số thuần (không cần đoán).</param>
+        public static double ToDouble(string? text, out bool exact)
         {
+            exact = true;
             if (string.IsNullOrWhiteSpace(text))
                 return 0.0;
 
@@ -154,7 +166,16 @@ namespace CreateCylinder.Services
             if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
                 return v;
 
-            Match m = NumberRegex.Match(s.Replace(',', '.'));
+            exact = false;
+
+            // Dấu phẩy thập phân ("6,35") chỉ được đổi khi chuỗi không có dấu chấm,
+            // để không làm hỏng số có dấu phân cách hàng nghìn ("1,234.5").
+            if (s.Contains(',') && !s.Contains('.'))
+                s = s.Replace(',', '.');
+            else
+                s = s.Replace(",", string.Empty);
+
+            Match m = NumberRegex.Match(s);
             if (m.Success && double.TryParse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out v))
                 return v;
 

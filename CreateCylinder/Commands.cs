@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
@@ -50,20 +51,28 @@ namespace CreateCylinder
 
             LastResults.Clear();
 
-            while (true)
+            try
             {
-                ReadStatus status = PipeInlineAssetReader.SelectAndRead(doc, out PipeInlineAssetInfo? info);
+                while (true)
+                {
+                    ReadStatus status = PipeInlineAssetReader.SelectAndRead(doc, out PipeInlineAssetInfo? info);
 
-                if (status != ReadStatus.Ok || info == null)
-                    break; // Esc, không phải flange/valve, hoặc lỗi => kết thúc lệnh
+                    if (status != ReadStatus.Ok || info == null)
+                        break; // Esc, không phải flange/valve, hoặc lỗi => kết thúc lệnh
 
-                // 4. Trả ra model
-                LastResults.Add(info);
-                OnAssetRead(doc, info);
+                    // 4. Trả ra model
+                    LastResults.Add(info);
+                    OnAssetRead(doc, info);
 
-                // 5.1 Single: chạy 1 lần / 5.2 Multi: chạy lại
-                if (!multi)
-                    break;
+                    // 5.1 Single: chạy 1 lần / 5.2 Multi: chạy lại
+                    if (!multi)
+                        break;
+                }
+            }
+            catch (System.Exception ex)
+            {
+                // Báo lỗi trên dòng lệnh thay vì để AutoCAD hiện hộp thoại lỗi
+                ed.WriteMessage($"\n[CCL] Lỗi: {ex.Message}");
             }
         }
 
@@ -82,7 +91,8 @@ namespace CreateCylinder
                 return;
             }
 
-            ed.WriteMessage($"\nĐã tạo cylinder: L = {CylinderBuilder.GetLength(info):0.###}, R = {CylinderBuilder.GetRadius(info):0.###}");
+            ed.WriteMessage(FormattableString.Invariant(
+                $"\nĐã tạo cylinder: L = {CylinderBuilder.GetLength(info):0.###}, R = {CylinderBuilder.GetRadius(info):0.###}"));
         }
     }
 }

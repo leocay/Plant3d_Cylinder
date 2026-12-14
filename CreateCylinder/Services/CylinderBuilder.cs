@@ -36,6 +36,12 @@ namespace CreateCylinder.Services
         {
             error = null;
 
+            if (info.Length <= Tolerance.Global.EqualPoint)
+            {
+                error = $"Length của đối tượng = {info.Length}, không tạo cylinder.";
+                return ObjectId.Null;
+            }
+
             double length = GetLength(info);
             double radius = GetRadius(info);
 

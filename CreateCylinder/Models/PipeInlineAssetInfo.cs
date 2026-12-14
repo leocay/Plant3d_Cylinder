@@ -1,3 +1,4 @@
+using System;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
 
@@ -38,13 +39,8 @@ namespace CreateCylinder.Models
 
         public override string ToString()
         {
-            return $"Class: {ClassName} | Handle: {Handle}" +
-                   $"\n  MatchingPipeOd      = {MatchingPipeOd}" +
-                   $"\n  Length              = {Length}" +
-                   $"\n  InsulationThickness = {InsulationThickness}" +
-                   $"\n  FlangeThickness     = {FlangeThickness}" +
-                   $"\n  Position            = ({Position.X:0.###}, {Position.Y:0.###}, {Position.Z:0.###})" +
-                   $"\n  COG                 = ({CenterOfGravity.X:0.###}, {CenterOfGravity.Y:0.###}, {CenterOfGravity.Z:0.###})";
+            // Dùng InvariantCulture để luôn hiển thị dấu chấm thập phân, không phụ thuộc cài đặt vùng của Windows
+            return FormattableString.Invariant($"Class: {ClassName} | Handle: {Handle}\n  MatchingPipeOd      = {MatchingPipeOd}\n  Length              = {Length}\n  InsulationThickness = {InsulationThickness}\n  FlangeThickness     = {FlangeThickness}\n  Position            = ({Position.X:0.###}, {Position.Y:0.###}, {Position.Z:0.###})\n  COG                 = ({CenterOfGravity.X:0.###}, {CenterOfGravity.Y:0.###}, {CenterOfGravity.Z:0.###})");
         }
     }
 }
