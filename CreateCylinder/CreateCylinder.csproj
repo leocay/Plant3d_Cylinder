@@ -2,8 +2,13 @@
 
   <PropertyGroup>
     <OutputType>Library</OutputType>
-    <!-- Bản AutoCAD 2026 đã cài (R25.1.179) được build trên .NET 10 (xem acdbmgd.runtimeconfig.json) -->
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!--
+      Target .NET 8 để DLL chạy được trên MỌI bản AutoCAD/Plant 3D 2026:
+        - AutoCAD 2026 bản gốc (25.1.0) chạy .NET 8
+        - AutoCAD 2026 bản cập nhật (25.1.1, R25.1.179...) chạy .NET 10 -> vẫn nạp được DLL .NET 8
+      Nếu target net10.0-windows thì máy chưa cập nhật sẽ không nạp được DLL.
+    -->
+    <TargetFramework>net8.0-windows</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
     <Platforms>x64</Platforms>
     <RootNamespace>CreateCylinder</RootNamespace>
@@ -14,42 +19,23 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
-
-    <!-- Thư mục cài đặt AutoCAD 2026 -->
-    <AcadDir>C:\Program Files\Autodesk\AutoCAD 2026</AcadDir>
+    <!-- .NET 8 đã hết hạn hỗ trợ nhưng cần giữ để tương thích AutoCAD 2026 bản gốc -->
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
   </PropertyGroup>
 
-  <!-- Tham chiếu API AutoCAD trực tiếp từ thư mục cài đặt (không copy ra bin) -->
+  <!--
+    Thư viện AutoCAD lấy từ NuGet (AutoCAD.NET 25.1.0 = bản .NET 8 của AutoCAD 2026):
+    build được trên máy bất kỳ, không cần cài AutoCAD.
+    ExcludeAssets=runtime: KHÔNG chép acdbmgd/acmgd/accoremgd ra bin (AutoCAD đã có sẵn, chép ra sẽ gây lỗi nạp).
+  -->
   <ItemGroup>
-    <Reference Include="accoremgd">
-      <HintPath>$(AcadDir)\accoremgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="acdbmgd">
-      <HintPath>$(AcadDir)\acdbmgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="acmgd">
-      <HintPath>$(AcadDir)\acmgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
+    <PackageReference Include="AutoCAD.NET" Version="25.1.0" ExcludeAssets="runtime" />
   </ItemGroup>
 
-  <!-- Tham chiếu API Plant 3D (chỉ chạy được khi mở AutoCAD với /product PLNT3D) -->
-  <ItemGroup>
-    <Reference Include="PnP3dObjectsMgd">
-      <HintPath>$(AcadDir)\PLNT3D\PnP3dObjectsMgd.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="PnPDataLinks">
-      <HintPath>$(AcadDir)\PnPDataLinks.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="PnPDataObjects">
-      <HintPath>$(AcadDir)\PnPDataObjects.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-  </ItemGroup>
+  <!--
+    Không tham chiếu trực tiếp DLL Plant 3D (PnP*.dll): các DLL này khác nhau giữa bản .NET 8 và .NET 10.
+    Plugin gọi API Plant 3D qua reflection lúc chạy (Services/Plant3dApi.cs).
+  -->
 
   <!-- Sinh script tự NETLOAD dll khi mở AutoCAD bằng debug (dùng với tham số /b trong launchSettings.json) -->
   <Target Name="WriteDebugLoadScript" AfterTargets="Build">

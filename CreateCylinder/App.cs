@@ -14,7 +14,7 @@ namespace CreateCylinder
         public void Initialize()
         {
             var ed = Application.DocumentManager.MdiActiveDocument?.Editor;
-            ed?.WriteMessage("\n[CreateCylinder] Plugin đã được nạp.");
+            ed?.WriteMessage("\n[CreateCylinder] Plugin loaded. Command: CCL");
         }
 
         public void Terminate()

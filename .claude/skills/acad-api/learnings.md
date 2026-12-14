@@ -31,3 +31,11 @@ Append-only knowledge accumulation file. The AI records verified discoveries her
 - Cách kiểm tra: đọc `<AcadDir>\acdbmgd.runtimeconfig.json` trước khi chọn TargetFramework, đừng mặc định 2026 = .NET 8.
 - Source: build thực tế với AutoCAD 2026 R25.1.179.0.0 + .NET SDK 11.0.101.
 - Promoted to: *(pending)*
+
+## [2026-12-14] Scaffold — AutoCAD 2026 có 2 đời runtime: 25.1.0 (.NET 8) và 25.1.1 (.NET 10) — target net8 để chạy được cả hai
+- NuGet: `AutoCAD.NET 25.1.0` có group `net8.0`; `AutoCAD.NET 25.1.1` có group `net10.0`. Bản cài cập nhật (R25.1.179) dùng DLL .NET 10.
+- Plugin target `net10.0-windows` build từ DLL của máy đã cập nhật sẽ KHÔNG nạp được trên máy AutoCAD 2026 chưa cập nhật (.NET 8).
+- Cách làm portable: `net8.0-windows` + `<PackageReference Include="AutoCAD.NET" Version="25.1.0" ExcludeAssets="runtime" />` + `<CheckEolTargetFramework>false</CheckEolTargetFramework>`. DLL .NET 8 vẫn chạy trên host .NET 10.
+- DLL Plant 3D (PnP3dObjectsMgd, PnPDataLinks) trong bản cài .NET 10 tham chiếu System.Runtime 10 → không compile được với net8 (CS1705). Giải pháp: gọi API Plant 3D qua reflection (tìm assembly đã nạp, fallback `<AcadDir>\PLNT3D\`), hoặc dùng Plant SDK 2026 bản .NET 8.
+- Source: nuspec trên nuget.org + build thực tế; chưa kiểm chứng chạy trên máy .NET 8.
+- Promoted to: *(pending)* — thay thế/bổ sung mục "[2026-12-14] AutoCAD 2026 bản cập nhật R25.1.179 chạy trên .NET 10" ở trên.

@@ -24,7 +24,7 @@ namespace CreateCylinder
         public void Test()
         {
             var ed = Application.DocumentManager.MdiActiveDocument.Editor;
-            ed.WriteMessage("\n[CreateCylinder] Plugin hoạt động bình thường.");
+            ed.WriteMessage("\n[CreateCylinder] Plugin is working.");
         }
 
         /// <summary>
@@ -40,7 +40,7 @@ namespace CreateCylinder
             Editor ed = doc.Editor;
 
             // 5. Chọn chế độ Single / Multi
-            var pko = new PromptKeywordOptions("\nChọn chế độ [Single/Multi] <Single>: ", $"{KwSingle} {KwMulti}")
+            var pko = new PromptKeywordOptions("\nSelect mode [Single/Multi] <Single>: ", $"{KwSingle} {KwMulti}")
             {
                 AllowNone = true,
             };
@@ -72,7 +72,7 @@ namespace CreateCylinder
             catch (System.Exception ex)
             {
                 // Báo lỗi trên dòng lệnh thay vì để AutoCAD hiện hộp thoại lỗi
-                ed.WriteMessage($"\n[CCL] Lỗi: {ex.Message}");
+                ed.WriteMessage($"\n[CCL] Error: {ex.Message}");
             }
         }
 
@@ -87,12 +87,12 @@ namespace CreateCylinder
             ObjectId cylId = CylinderBuilder.Create(doc.Database, info, out string? error);
             if (cylId.IsNull)
             {
-                ed.WriteMessage($"\nKhông tạo được cylinder: {error}");
+                ed.WriteMessage($"\nCylinder not created: {error}");
                 return;
             }
 
             ed.WriteMessage(FormattableString.Invariant(
-                $"\nĐã tạo cylinder: L = {CylinderBuilder.GetLength(info):0.###}, R = {CylinderBuilder.GetRadius(info):0.###}"));
+                $"\nCylinder created: L = {CylinderBuilder.GetLength(info):0.###}, R = {CylinderBuilder.GetRadius(info):0.###}"));
         }
     }
 }

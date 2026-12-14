@@ -4,6 +4,8 @@ Tạo cylinder (Solid3d) bao quanh flange/valve (Pipe Inline Asset) trong Plant 
 
 ## Lệnh
 
+Mọi thông báo trên dòng lệnh bằng **tiếng Anh**.
+
 | Lệnh | Chức năng |
 |---|---|
 | `CCL` | Chọn Pipe Inline Asset → đọc thuộc tính → tạo cylinder. Chế độ `Single` (1 lần) / `Multi` (lặp tới khi Esc) |
@@ -25,7 +27,7 @@ Tạo cylinder (Solid3d) bao quanh flange/valve (Pipe Inline Asset) trong Plant 
 | Tình huống | Kết quả |
 |---|---|
 | Esc | Kết thúc lệnh |
-| Data Manager không có thuộc tính `Length` | Báo "không phải flange hoặc valve", **kết thúc lệnh** (kể cả Multi) |
+| Data Manager không có thuộc tính `Length` | Báo *"not a flange or valve"*, **kết thúc lệnh** (kể cả Multi) |
 | Bản vẽ không thuộc project Plant 3D | Báo lỗi, kết thúc lệnh |
 | `Length` = 0 hoặc rỗng | Báo, **không tạo** cylinder, Multi vẫn chọn tiếp |
 | Bán kính ≤ 0 (vd. thiếu `MatchingPipeOd` và `FlangeThickness` = 0) | Báo, không tạo cylinder |
@@ -59,14 +61,25 @@ Tạo cylinder (Solid3d) bao quanh flange/valve (Pipe Inline Asset) trong Plant 
 10. **Tắt Plant 3D trước khi build / F5.** AutoCAD khóa DLL đang nạp → build lỗi *"file is locked by AutoCAD Application"*.
     Nếu Visual Studio hỏi chạy bản build cũ → chọn **No**.
 11. AutoCAD **không gỡ được DLL .NET** trong phiên đang chạy → sửa code xong phải mở lại Plant 3D.
-12. Chọn profile **Plant 3D 2026** khi F5. Profile *AutoCAD 2026* không có thư viện Plant 3D → `CCL` lỗi.
+12. Chọn profile **Plant 3D 2026** khi F5. Chạy `CCL` trong AutoCAD thường sẽ báo *"AutoCAD Plant 3D libraries not found"*.
 13. F5 tự NETLOAD qua `DebugLoad.scr` (tham số `/b`). Nếu gõ `CCL` báo *Unknown command* → gõ `NETLOAD` và chọn
-    `CreateCylinder\bin\x64\Debug\net10.0-windows\CreateCylinder.dll`. Đường dẫn dự án nên **không có dấu tiếng Việt**.
-14. SECURELOAD: lần đầu AutoCAD hỏi có tin cậy DLL không → chọn **Load** (hoặc thêm thư mục bin vào `TRUSTEDPATHS`).
-15. Bản AutoCAD 2026 đã cài (R25.1.179) chạy **.NET 10** → project target `net10.0-windows`. Nếu cài lại / cập nhật
-    AutoCAD mà build báo lỗi `CS1705 ... System.Runtime`, kiểm tra `C:\Program Files\Autodesk\AutoCAD 2026\acdbmgd.runtimeconfig.json`.
-16. Đường dẫn AutoCAD được khai báo trong `CreateCylinder.csproj` (`AcadDir`) và `Properties/launchSettings.json`.
-    Cài AutoCAD ở chỗ khác thì sửa cả 2 nơi.
+    `CreateCylinder\bin\x64\Debug\net8.0-windows\CreateCylinder.dll`. Đường dẫn dự án nên **không có dấu tiếng Việt**.
+14. SECURELOAD: lần đầu AutoCAD hỏi có tin cậy DLL không → chọn **Load** (hoặc thêm thư mục chứa DLL vào `TRUSTEDPATHS`).
+15. Build cần **Internet lần đầu** để tải gói NuGet `AutoCAD.NET 25.1.0` (sau đó dùng cache). Máy build **không cần cài AutoCAD**.
+16. Đường dẫn acad.exe khai báo trong `Properties/launchSettings.json` (chỉ dùng khi F5).
+
+## Dùng trên máy khác
+
+**Chỉ cần chép 1 file `CreateCylinder.dll`** (trong `bin\x64\Debug\net8.0-windows\` hoặc `bin\x64\Release\net8.0-windows\`).
+
+- **Không chép** `acdbmgd.dll`, `acmgd.dll`, `accoremgd.dll`, `PnP*.dll` theo plugin: máy có Plant 3D đã có sẵn,
+  chép kèm sẽ gây lỗi nạp. Project đã cấu hình để build không xuất các file này.
+- DLL target **.NET 8** → chạy được trên cả AutoCAD/Plant 3D 2026 bản gốc (25.1.0, .NET 8) và bản cập nhật
+  (25.1.1, .NET 10). Bản trước đây target .NET 10 nên **không nạp được trên máy chưa cập nhật** — đây là nguyên nhân thường gặp.
+- API Plant 3D được gọi qua reflection (`Services/Plant3dApi.cs`), không phụ thuộc phiên bản PnP*.dll của máy build.
+- Chép DLL qua email / zip / tải về: Windows có thể **chặn** file → chuột phải `CreateCylinder.dll` → Properties → tích **Unblock**.
+- Đặt DLL ở thư mục không có dấu tiếng Việt, rồi `NETLOAD` trong **Plant 3D** (không phải AutoCAD thường).
+- Nếu vẫn lỗi: chụp thông báo trên dòng lệnh sau `NETLOAD` và kiểm tra `Help → About` để biết bản cập nhật AutoCAD.
 
 ## Cấu trúc
 
@@ -75,6 +88,7 @@ CreateCylinder/
 ├─ App.cs                            Điểm vào plugin
 ├─ Commands.cs                       Lệnh CCL, CC_TEST
 ├─ Models/PipeInlineAssetInfo.cs     Model thuộc tính Pipe Inline Asset
+├─ Models/PortInfo.cs                Model đầu nối (S1, S2...)
 ├─ Services/PipeInlineAssetReader.cs Chọn đối tượng + đọc Data Manager
-└─ Services/CylinderBuilder.cs       Tính kích thước + tạo Solid3d
+├─ Services/CylinderBuilder.cs       Tính kích thước + tạo Solid3d
 ```

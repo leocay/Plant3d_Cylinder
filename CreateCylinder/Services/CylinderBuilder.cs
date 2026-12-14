@@ -38,7 +38,7 @@ namespace CreateCylinder.Services
 
             if (info.Length <= Tolerance.Global.EqualPoint)
             {
-                error = $"Length của đối tượng = {info.Length}, không tạo cylinder.";
+                error = $"Object Length = {info.Length}, cylinder was not created.";
                 return ObjectId.Null;
             }
 
@@ -47,19 +47,19 @@ namespace CreateCylinder.Services
 
             if (length <= Tolerance.Global.EqualPoint)
             {
-                error = $"Chiều dài cylinder không hợp lệ ({length}).";
+                error = $"Invalid cylinder length ({length}).";
                 return ObjectId.Null;
             }
             if (radius <= Tolerance.Global.EqualPoint)
             {
-                error = $"Bán kính cylinder không hợp lệ ({radius}).";
+                error = $"Invalid cylinder radius ({radius}).";
                 return ObjectId.Null;
             }
 
             Vector3d axis = info.CenterOfGravity - info.Position;
             if (axis.IsZeroLength())
             {
-                error = "Position trùng với Center of Gravity, không xác định được hướng trục cylinder.";
+                error = "Position coincides with Center of Gravity, cylinder axis cannot be determined.";
                 return ObjectId.Null;
             }
 
