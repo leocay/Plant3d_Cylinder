@@ -1,0 +1,16 @@
+{
+  "profiles": {
+    "Plant 3D 2026": {
+      "commandName": "Executable",
+      "executablePath": "C:\\Program Files\\Autodesk\\AutoCAD 2026\\acad.exe",
+      "commandLineArgs": "/nologo /product PLNT3D /language \"en-US\" /b \"$(TargetDir)DebugLoad.scr\"",
+      "workingDirectory": "$(TargetDir)"
+    },
+    "AutoCAD 2026": {
+      "commandName": "Executable",
+      "executablePath": "C:\\Program Files\\Autodesk\\AutoCAD 2026\\acad.exe",
+      "commandLineArgs": "/nologo /b \"$(TargetDir)DebugLoad.scr\"",
+      "workingDirectory": "$(TargetDir)"
+    }
+  }
+}

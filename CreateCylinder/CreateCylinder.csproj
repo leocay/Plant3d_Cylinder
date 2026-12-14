@@ -1,0 +1,64 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <!-- Bản AutoCAD 2026 đã cài (R25.1.179) được build trên .NET 10 (xem acdbmgd.runtimeconfig.json) -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <RootNamespace>CreateCylinder</RootNamespace>
+    <AssemblyName>CreateCylinder</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+
+    <!-- Thư mục cài đặt AutoCAD 2026 -->
+    <AcadDir>C:\Program Files\Autodesk\AutoCAD 2026</AcadDir>
+  </PropertyGroup>
+
+  <!-- Tham chiếu API AutoCAD trực tiếp từ thư mục cài đặt (không copy ra bin) -->
+  <ItemGroup>
+    <Reference Include="accoremgd">
+      <HintPath>$(AcadDir)\accoremgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="acdbmgd">
+      <HintPath>$(AcadDir)\acdbmgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="acmgd">
+      <HintPath>$(AcadDir)\acmgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Tham chiếu API Plant 3D (chỉ chạy được khi mở AutoCAD với /product PLNT3D) -->
+  <ItemGroup>
+    <Reference Include="PnP3dObjectsMgd">
+      <HintPath>$(AcadDir)\PLNT3D\PnP3dObjectsMgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="PnPDataLinks">
+      <HintPath>$(AcadDir)\PnPDataLinks.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="PnPDataObjects">
+      <HintPath>$(AcadDir)\PnPDataObjects.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Sinh script tự NETLOAD dll khi mở AutoCAD bằng debug (dùng với tham số /b trong launchSettings.json) -->
+  <Target Name="WriteDebugLoadScript" AfterTargets="Build">
+    <PropertyGroup>
+      <_DllPathForLisp>$([System.String]::Copy('$(TargetPath)').Replace('\','/'))</_DllPathForLisp>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(OutDir)DebugLoad.scr"
+                      Lines="(command &quot;_.NETLOAD&quot; &quot;$(_DllPathForLisp)&quot;)"
+                      Overwrite="true" />
+  </Target>
+
+</Project>
