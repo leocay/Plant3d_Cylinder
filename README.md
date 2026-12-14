@@ -13,25 +13,27 @@ Mọi thông báo trên dòng lệnh bằng **tiếng Anh**.
 
 ## Quy tắc tính
 
-| Mục | Công thức / Nguồn |
+| Mục | Nguồn |
 |---|---|
-| `MatchingPipeOd`, `Length`, `InsulationThickness`, `FlangeThickness` | **Chỉ lấy từ Data Manager** (part custom có thể không có trong spec). Thiếu / `""` → 0 |
-| `Position`, `CenterOfGravity` | Lấy trực tiếp từ đối tượng 3D (WCS) |
-| Tâm cylinder | Center of Gravity |
-| Trục cylinder | Hướng Position → Center of Gravity |
-| Chiều dài | `Length + 2 × InsulationThickness` |
-| Bán kính | `FlangeThickness ≠ 0`: `FlangeThickness + InsulationThickness`<br>`FlangeThickness = 0`: `MatchingPipeOd / 2 + InsulationThickness` |
+| `ClassName`, `Size`, `Length`, `InsulationThickness` | Data Manager. Giá trị rỗng `""` / thiếu → tính bằng 0 (kể cả `Size`, `PressureClass` khi tra csv) |
+| Port (S1, S2): `Position`, `MatchingPipeOd`, `PressureClass`, `FlangeThickness` | Port trên đối tượng 3D. Giá trị rỗng `""` → tính bằng 0 (riêng điều kiện Valve vẫn xét S1.FlangeThickness = `""`) |
+| `CenterOfGravity` | Đối tượng 3D (WCS) |
+| D (đường kính mặt bích) | `FlangeDiameter.csv`: dòng có `Size` = Size của đối tượng **và** `PressureClass` = PressureClass của **S1** |
+
+| | **Valve** (`ClassName = Valve`) | **Flange** (`ClassName = Flange`) |
+|---|---|---|
+| Vị trí | CenterOfGravity | CenterOfGravity |
+| Phương | S1.Position → S2.Position | S1.Position → S2.Position |
+| Chiều dài | `Length + 2 × InsulationThickness` | `S1.FlangeThickness + 2 × InsulationThickness` |
+| Bán kính | S1.FlangeThickness = `""`: `S1.MatchingPipeOd / 2 + InsulationThickness + 50`<br>S1.FlangeThickness ≠ `""`: `D / 2 + InsulationThickness + 50` | `D / 2 + InsulationThickness` |
 
 ## Khi nào lệnh dừng / bỏ qua
 
 | Tình huống | Kết quả |
 |---|---|
 | Esc | Kết thúc lệnh |
-| Data Manager không có thuộc tính `Length` | Báo *"not a flange or valve"*, **kết thúc lệnh** (kể cả Multi) |
 | Bản vẽ không thuộc project Plant 3D | Báo lỗi, kết thúc lệnh |
-| `Length` = 0 hoặc rỗng | Báo, **không tạo** cylinder, Multi vẫn chọn tiếp |
-| Bán kính ≤ 0 (vd. thiếu `MatchingPipeOd` và `FlangeThickness` = 0) | Báo, không tạo cylinder |
-| `Position` trùng `CenterOfGravity` | Báo "không xác định được hướng trục", không tạo cylinder |
+| ClassName không phải `Valve` / `Flange`, thiếu port S1/S2, S1 trùng S2, không tra được D trong csv | Báo lỗi, không tạo cylinder, Multi vẫn chọn tiếp |
 | Giá trị có chữ (vd. `"6.35 mm"`) | Lấy phần số và in **cảnh báo** để kiểm tra |
 
 ## ⚠ Lưu ý khi sử dụng
@@ -54,7 +56,7 @@ Mọi thông báo trên dòng lệnh bằng **tiếng Anh**.
    (riêng `Length` → lệnh kết thúc).
 7. **Đơn vị:** công thức cộng trực tiếp các giá trị Data Manager với tọa độ bản vẽ. Chỉ đúng khi project và bản vẽ
    cùng đơn vị (vd. đều mm). Project imperial / spec trộn inch–mm cần kiểm tra lại.
-8. Cylinder được tạo trên **layer hiện hành**, trong **không gian hiện tại**. Chọn cùng một đối tượng 2 lần → 2 cylinder chồng nhau.
+8. Cylinder được tạo bằng lệnh **CYLINDER** của AutoCAD (chỉnh được Base radius / Height trong Properties palette và bằng grip), trên **layer hiện hành**, trong **không gian hiện tại**. Tọa độ được tự đổi theo UCS hiện hành, Object Snap được bỏ qua (`_non`). Chọn cùng một đối tượng 2 lần → 2 cylinder chồng nhau.
 9. Mỗi cylinder là một thao tác riêng: `U` (Undo) xóa từng cylinder một.
 
 ### Về build / debug
@@ -70,7 +72,7 @@ Mọi thông báo trên dòng lệnh bằng **tiếng Anh**.
 
 ## Dùng trên máy khác
 
-**Chỉ cần chép 1 file `CreateCylinder.dll`** (trong `bin\x64\Debug\net8.0-windows\` hoặc `bin\x64\Release\net8.0-windows\`).
+**Chép 2 file `CreateCylinder.dll` và `FlangeDiameter.csv`** vào **cùng một thư mục** (trong `bin\x64\Debug\net8.0-windows\` hoặc `bin\x64\Release\net8.0-windows\`).
 
 - **Không chép** `acdbmgd.dll`, `acmgd.dll`, `accoremgd.dll`, `PnP*.dll` theo plugin: máy có Plant 3D đã có sẵn,
   chép kèm sẽ gây lỗi nạp. Project đã cấu hình để build không xuất các file này.
@@ -81,6 +83,16 @@ Mọi thông báo trên dòng lệnh bằng **tiếng Anh**.
 - Đặt DLL ở thư mục không có dấu tiếng Việt, rồi `NETLOAD` trong **Plant 3D** (không phải AutoCAD thường).
 - Nếu vẫn lỗi: chụp thông báo trên dòng lệnh sau `NETLOAD` và kiểm tra `Help → About` để biết bản cập nhật AutoCAD.
 
+## FlangeDiameter.csv
+
+- Mỗi lần chạy `CCL` đọc lại file `FlangeDiameter.csv` **cùng thư mục với DLL**, cột A, B, C (`PressureClass`, `Size`, `D`), từ dòng 2.
+- Dữ liệu giữ trong bộ nhớ: `FlangeDiameterTable.Rows`.
+- Người dùng tự chuẩn bị file đặt cạnh DLL; build **không** chép file này.
+- Thiếu file / không mở được file → báo *Error* và **kết thúc lệnh**.
+- Dòng sai định dạng → in *Warning*, bỏ qua dòng đó, lệnh vẫn chạy tiếp.
+- Bản **Debug** in toàn bộ dữ liệu đã đọc (`[DEBUG] ...`); bản **Release** không in.
+- Dấu phân cách cột là **dấu phẩy**, số dùng dấu chấm thập phân.
+
 ## Cấu trúc
 
 ```
@@ -89,6 +101,7 @@ CreateCylinder/
 ├─ Commands.cs                       Lệnh CCL, CC_TEST
 ├─ Models/PipeInlineAssetInfo.cs     Model thuộc tính Pipe Inline Asset
 ├─ Models/PortInfo.cs                Model đầu nối (S1, S2...)
+├─ Models/FlangeDiameterRow.cs       Một dòng FlangeDiameter.csv
 ├─ Services/PipeInlineAssetReader.cs Chọn đối tượng + đọc Data Manager
 ├─ Services/CylinderBuilder.cs       Tính kích thước + tạo Solid3d
 ```

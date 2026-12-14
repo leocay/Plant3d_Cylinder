@@ -30,8 +30,17 @@ namespace CreateCylinder.Models
         /// <summary>Chiều dài ăn khớp (engagement length) của đầu nối.</summary>
         public double EngagementLength { get; set; }
 
+        /// <summary>Đường kính ngoài ống ghép nối tại đầu này (MatchingPipeOd). Không có => 0.</summary>
+        public double MatchingPipeOd { get; set; }
+
+        /// <summary>Cấp áp lực tại đầu này, ví dụ "150", "300", "PN16". Không có => "".</summary>
+        public string PressureClass { get; set; } = string.Empty;
+
+        /// <summary>Chiều dày mặt bích tại đầu này (FlangeThickness). null = giá trị "" / không có.</summary>
+        public double? FlangeThickness { get; set; }
+
         public override string ToString()
             => FormattableString.Invariant(
-                $"{Name}: Pos = ({Position.X:0.###}, {Position.Y:0.###}, {Position.Z:0.###}), Dir = ({Direction.X:0.###}, {Direction.Y:0.###}, {Direction.Z:0.###}), EndType = {EndType}, ND = {NominalDiameter} {NominalDiameterUnit}, Engagement = {EngagementLength:0.###}");
+                $"{Name}: Pos = ({Position.X:0.###}, {Position.Y:0.###}, {Position.Z:0.###}), Dir = ({Direction.X:0.###}, {Direction.Y:0.###}, {Direction.Z:0.###}), EndType = {EndType}, ND = {NominalDiameter} {NominalDiameterUnit}, Engagement = {EngagementLength:0.###}, MatchingPipeOd = {MatchingPipeOd}, PressureClass = {PressureClass}, FlangeThickness = {(FlangeThickness.HasValue ? FlangeThickness.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "\"\"")}");
     }
 }

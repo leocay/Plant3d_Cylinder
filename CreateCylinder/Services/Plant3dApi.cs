@@ -18,25 +18,33 @@ namespace CreateCylinder.Services
     {
         private const string PipeInlineAssetTypeName = "Autodesk.ProcessPower.PnP3dObjects.PipeInlineAsset";
         private const string DataLinksManagerTypeName = "Autodesk.ProcessPower.DataLinks.DataLinksManager";
+        private const string PlantApplicationTypeName = "Autodesk.ProcessPower.PlantInstance.PlantApplication";
 
         public Type PipeInlineAssetType { get; }
-        private readonly MethodInfo _getManager;
+        private readonly PropertyInfo _currentProject;
+        private readonly MethodInfo _findAcPpRowId;
         private readonly MethodInfo _getAllProperties;
         private readonly MethodInfo? _getObjectClassname;
         private readonly PropertyInfo _position;
         private readonly PropertyInfo _centerOfGravity;
         private readonly MethodInfo _getPorts;
         private readonly Type _portTypeEnum;
+        private readonly MethodInfo? _portProperties;
 
-        private Plant3dApi(Type pipeInlineAssetType, Type dlmType)
+        private Plant3dApi(Type pipeInlineAssetType, Type dlmType, Type plantApplicationType)
         {
             PipeInlineAssetType = pipeInlineAssetType;
 
-            _getManager = dlmType.GetMethod("GetManager", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Database) }, null)
-                ?? throw new MissingMethodException(DataLinksManagerTypeName, "GetManager(Database)");
-            _getAllProperties = dlmType.GetMethod("GetAllProperties", new[] { typeof(ObjectId), typeof(bool) })
-                ?? throw new MissingMethodException(DataLinksManagerTypeName, "GetAllProperties(ObjectId, bool)");
-            _getObjectClassname = dlmType.GetMethod("GetObjectClassname", new[] { typeof(ObjectId) });
+            // Cách lấy thuộc tính giống PropertiesService.GetPipingProperties (đã chạy đúng, có "Size"):
+            //   PlantApplication.CurrentProject.ProjectParts["Piping"].DataLinksManager
+            //   rowId = dlm.FindAcPpRowId(objectId); dlm.GetAllProperties(rowId, true)
+            _currentProject = plantApplicationType.GetProperty("CurrentProject", BindingFlags.Public | BindingFlags.Static)
+                ?? throw new MissingMemberException(PlantApplicationTypeName, "CurrentProject");
+            _findAcPpRowId = dlmType.GetMethod("FindAcPpRowId", new[] { typeof(ObjectId) })
+                ?? throw new MissingMethodException(DataLinksManagerTypeName, "FindAcPpRowId(ObjectId)");
+            _getAllProperties = dlmType.GetMethod("GetAllProperties", new[] { typeof(int), typeof(bool) })
+                ?? throw new MissingMethodException(DataLinksManagerTypeName, "GetAllProperties(int, bool)");
+            _getObjectClassname = dlmType.GetMethod("GetObjectClassname", new[] { typeof(int) });
 
             _position = pipeInlineAssetType.GetProperty("Position", typeof(Point3d))
                 ?? throw new MissingMemberException(PipeInlineAssetTypeName, "Position");
@@ -48,6 +56,9 @@ namespace CreateCylinder.Services
                 .FirstOrDefault(m => m.Name == "GetPorts" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType.IsEnum)
                 ?? throw new MissingMethodException(PipeInlineAssetTypeName, "GetPorts(PortType)");
             _portTypeEnum = _getPorts.GetParameters()[0].ParameterType;
+
+            // Part.PortProperties(string portName) -> SpecPort (thuộc tính riêng của từng đầu)
+            _portProperties = pipeInlineAssetType.GetMethod("PortProperties", new[] { typeof(string) });
         }
 
         private static Plant3dApi? _instance;
@@ -65,14 +76,15 @@ namespace CreateCylinder.Services
             {
                 Type? assetType = FindType("PnP3dObjectsMgd", PipeInlineAssetTypeName, "PLNT3D");
                 Type? dlmType = FindType("PnPDataLinks", DataLinksManagerTypeName, null);
+                Type? plantAppType = FindType("PnPProjectManagerMgd", PlantApplicationTypeName, "PLNT3D");
 
-                if (assetType == null || dlmType == null)
+                if (assetType == null || dlmType == null || plantAppType == null)
                 {
                     error = "AutoCAD Plant 3D libraries not found. Please run this command in AutoCAD Plant 3D.";
                     return null;
                 }
 
-                _instance = new Plant3dApi(assetType, dlmType);
+                _instance = new Plant3dApi(assetType, dlmType, plantAppType);
                 return _instance;
             }
             catch (System.Exception ex)
@@ -82,22 +94,41 @@ namespace CreateCylinder.Services
             }
         }
 
-        /// <summary>Trả về đối tượng DataLinksManager của bản vẽ, hoặc null nếu bản vẽ không thuộc project Plant 3D.</summary>
-        public object? GetDataLinksManager(Database db)
-            => _getManager.Invoke(null, new object[] { db });
+        /// <summary>
+        /// DataLinksManager của phần Piping trong project hiện tại
+        /// (PlantApplication.CurrentProject.ProjectParts["Piping"].DataLinksManager). null nếu chưa mở project.
+        /// </summary>
+        public object? GetPipingDataLinksManager()
+        {
+            object? project = _currentProject.GetValue(null);
+            if (project == null)
+                return null;
+
+            object? parts = project.GetType().GetProperty("ProjectParts")?.GetValue(project);
+            if (parts == null)
+                return null;
+
+            PropertyInfo? indexer = parts.GetType().GetProperty("Item", new[] { typeof(string) });
+            object? piping = indexer?.GetValue(parts, new object[] { "Piping" });
+            return piping?.GetType().GetProperty("DataLinksManager")?.GetValue(piping);
+        }
+
+        /// <summary>Row id của đối tượng trong Data Manager.</summary>
+        public int FindRowId(object dlm, ObjectId id)
+            => (int)_findAcPpRowId.Invoke(dlm, new object[] { id })!;
 
         /// <summary>Toàn bộ thuộc tính Data Manager của đối tượng (tên → giá trị dạng chuỗi).</summary>
-        public IEnumerable<KeyValuePair<string, string>> GetAllProperties(object dlm, ObjectId id)
+        public IEnumerable<KeyValuePair<string, string>> GetAllProperties(object dlm, int rowId)
         {
-            object? result = _getAllProperties.Invoke(dlm, new object[] { id, true });
+            object? result = _getAllProperties.Invoke(dlm, new object[] { rowId, true });
             return result as IEnumerable<KeyValuePair<string, string>> ?? Enumerable.Empty<KeyValuePair<string, string>>();
         }
 
-        public string GetObjectClassname(object dlm, ObjectId id)
+        public string GetObjectClassname(object dlm, int rowId)
         {
             if (_getObjectClassname == null)
                 return string.Empty;
-            return _getObjectClassname.Invoke(dlm, new object[] { id }) as string ?? string.Empty;
+            return _getObjectClassname.Invoke(dlm, new object[] { rowId }) as string ?? string.Empty;
         }
 
         public bool IsPipeInlineAsset(DBObject obj) => PipeInlineAssetType.IsInstanceOfType(obj);
@@ -148,11 +179,86 @@ namespace CreateCylinder.Services
                     info.NominalDiameterUnit = GetValue<string>(nd, "Units") ?? string.Empty;
                 }
 
+                ReadPortProperties(part, info);
                 result.Add(info);
             }
 
             return result;
         }
+
+        public const string PortPropMatchingPipeOd = "MatchingPipeOd";
+        public const string PortPropPressureClass = "PressureClass";
+        public const string PortPropFlangeThickness = "FlangeThickness";
+
+        /// <summary>
+        /// Đọc MatchingPipeOd, PressureClass, FlangeThickness của một port từ SpecPort (Part.PortProperties).
+        /// Không có thuộc tính => 0 / "".
+        /// </summary>
+        private void ReadPortProperties(DBObject part, PortInfo info)
+        {
+            if (_portProperties == null || string.IsNullOrEmpty(info.Name))
+                return;
+
+            object? specPort;
+            try { specPort = _portProperties.Invoke(part, new object[] { info.Name }); }
+            catch (System.Exception) { return; }
+            if (specPort == null)
+                return;
+
+            Dictionary<string, object?> props = GetSpecPortProperties(specPort);
+
+            info.MatchingPipeOd = ToDouble(Find(props, PortPropMatchingPipeOd));
+            info.PressureClass = Convert.ToString(Find(props, PortPropPressureClass), System.Globalization.CultureInfo.InvariantCulture)?.Trim() ?? string.Empty;
+            object? flangeThickness = Find(props, PortPropFlangeThickness);
+            info.FlangeThickness = flangeThickness == null || (flangeThickness is string s && string.IsNullOrWhiteSpace(s))
+                ? null
+                : ToDouble(flangeThickness);
+        }
+
+        /// <summary>Lấy toàn bộ thuộc tính của SpecPort: tên (bỏ dấu cách, '_', không phân biệt hoa/thường) → giá trị.</summary>
+        private static Dictionary<string, object?> GetSpecPortProperties(object specPort)
+        {
+            var result = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                MethodInfo? propValue = specPort.GetType().GetMethod("PropValue", new[] { typeof(string) });
+                if (propValue == null || GetValue<System.Collections.IEnumerable>(specPort, "PropNames") is not { } names)
+                    return result;
+
+                foreach (object? n in names)
+                {
+                    if (n is not string name || string.IsNullOrEmpty(name))
+                        continue;
+                    string key = NormalizeName(name);
+                    if (result.ContainsKey(key))
+                        continue;
+                    try { result[key] = propValue.Invoke(specPort, new object[] { name }); }
+                    catch (System.Exception) { /* bỏ qua thuộc tính không đọc được */ }
+                }
+            }
+            catch (System.Exception)
+            {
+                // Không đọc được SpecPort: trả về danh sách rỗng
+            }
+            return result;
+        }
+
+        private static object? Find(Dictionary<string, object?> props, string name)
+            => props.TryGetValue(NormalizeName(name), out object? v) ? v : null;
+
+        private static string NormalizeName(string name)
+            => name.Replace(" ", string.Empty).Replace("_", string.Empty);
+
+        private static double ToDouble(object? value) => value switch
+        {
+            null => 0.0,
+            double d => d,
+            float f => f,
+            int i => i,
+            long l => l,
+            decimal m => (double)m,
+            _ => PipeInlineAssetReader.ToDouble(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture), out _),
+        };
 
         /// <summary>Đọc property theo tên qua reflection; lỗi hoặc không có => default.</summary>
         private static T? GetValue<T>(object target, string propertyName)

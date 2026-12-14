@@ -27,10 +27,9 @@ namespace CreateCylinder.Services
     /// </summary>
     public static class PipeInlineAssetReader
     {
-        public const string PropMatchingPipeOd = "MatchingPipeOd";
+        public const string PropSize = "Size";
         public const string PropLength = "Length";
         public const string PropInsulationThickness = "InsulationThickness";
-        public const string PropFlangeThickness = "FlangeThickness";
 
         /// <summary>
         /// Cho người dùng chọn 1 Pipe Inline Asset rồi đọc thuộc tính vào model.
@@ -66,10 +65,10 @@ namespace CreateCylinder.Services
             info = null;
             Editor ed = doc.Editor;
 
-            object? dlm = api.GetDataLinksManager(doc.Database);
+            object? dlm = api.GetPipingDataLinksManager();
             if (dlm == null)
             {
-                ed.WriteMessage("\nThe current drawing is not part of a Plant 3D project (Data Manager not available).");
+                ed.WriteMessage("\nNo Plant 3D project is open (Piping Data Manager not available).");
                 return ReadStatus.Error;
             }
 
@@ -82,25 +81,28 @@ namespace CreateCylinder.Services
                     return ReadStatus.Error;
                 }
 
-                // Mọi thuộc tính chỉ lấy từ Data Manager (part custom có thể không có trong spec)
-                Dictionary<string, string> props = GetDataManagerProperties(api, dlm, id);
-
-                // 3.2. Không có thuộc tính Length => không phải flange / valve
-                if (!props.ContainsKey(PropLength))
+                int rowId;
+                try
                 {
-                    ed.WriteMessage("\nThe selected object is not a flange or valve (no Length property).");
-                    return ReadStatus.NotFlangeOrValve;
+                    rowId = api.FindRowId(dlm, id);
                 }
+                catch (System.Exception)
+                {
+                    ed.WriteMessage("\nThe selected object is not linked to the Plant 3D Data Manager.");
+                    return ReadStatus.Error;
+                }
+
+                // Mọi thuộc tính chỉ lấy từ Data Manager (part custom có thể không có trong spec)
+                Dictionary<string, string> props = GetDataManagerProperties(api, dlm, rowId);
 
                 info = new PipeInlineAssetInfo
                 {
                     ObjectId = id,
                     Handle = obj.Handle.ToString(),
-                    ClassName = SafeGetClassName(api, dlm, id),
-                    MatchingPipeOd = ReadNumber(ed, props, PropMatchingPipeOd),
-                    Length = ReadNumber(ed, props, PropLength),
+                    ClassName = SafeGetClassName(api, dlm, rowId),
+                    Size = props.TryGetValue(PropSize, out string? size) ? size.Trim() : string.Empty,
+                    Length = ReadNumber(ed, props, PropLength),                             // không có => 0
                     InsulationThickness = ReadNumber(ed, props, PropInsulationThickness),   // "" => 0
-                    FlangeThickness = ReadNumber(ed, props, PropFlangeThickness),           // "" => 0
                     Position = api.GetPosition(obj),
                     CenterOfGravity = api.GetCenterOfGravity(obj),
                     Ports = api.GetPorts(obj),
@@ -116,13 +118,13 @@ namespace CreateCylinder.Services
         /// Lấy toàn bộ thuộc tính của đối tượng trong Data Manager.
         /// Tên thuộc tính không phân biệt hoa/thường.
         /// </summary>
-        private static Dictionary<string, string> GetDataManagerProperties(Plant3dApi api, object dlm, ObjectId id)
+        private static Dictionary<string, string> GetDataManagerProperties(Plant3dApi api, object dlm, int rowId)
         {
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
             try
             {
-                foreach (KeyValuePair<string, string> kv in api.GetAllProperties(dlm, id))
+                foreach (KeyValuePair<string, string> kv in api.GetAllProperties(dlm, rowId))
                 {
                     if (!string.IsNullOrEmpty(kv.Key) && !result.ContainsKey(kv.Key))
                         result[kv.Key] = kv.Value ?? string.Empty;
@@ -136,9 +138,9 @@ namespace CreateCylinder.Services
             return result;
         }
 
-        private static string SafeGetClassName(Plant3dApi api, object dlm, ObjectId id)
+        private static string SafeGetClassName(Plant3dApi api, object dlm, int rowId)
         {
-            try { return api.GetObjectClassname(dlm, id); }
+            try { return api.GetObjectClassname(dlm, rowId); }
             catch (System.Exception) { return string.Empty; }
         }
 

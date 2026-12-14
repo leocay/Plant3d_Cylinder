@@ -21,17 +21,14 @@ namespace CreateCylinder.Models
         /// <summary>Tên lớp trong Data Manager, ví dụ: GateValve, WeldNeckFlange...</summary>
         public string ClassName { get; set; } = string.Empty;
 
-        /// <summary>Đường kính ngoài của ống ghép nối (MatchingPipeOd).</summary>
-        public double MatchingPipeOd { get; set; }
+        /// <summary>Kích thước (Size) theo Data Manager, ví dụ "15".</summary>
+        public string Size { get; set; } = string.Empty;
 
         /// <summary>Chiều dài (Length).</summary>
         public double Length { get; set; }
 
         /// <summary>Chiều dày bảo ôn (InsulationThickness). Giá trị rỗng được gán = 0.</summary>
         public double InsulationThickness { get; set; }
-
-        /// <summary>Chiều dày mặt bích (FlangeThickness). Giá trị rỗng được gán = 0.</summary>
-        public double FlangeThickness { get; set; }
 
         /// <summary>Vị trí (Position X, Position Y, Position Z).</summary>
         public Point3d Position { get; set; }
@@ -49,7 +46,7 @@ namespace CreateCylinder.Models
         public override string ToString()
         {
             // Dùng InvariantCulture để luôn hiển thị dấu chấm thập phân, không phụ thuộc cài đặt vùng của Windows
-            return FormattableString.Invariant($"Class: {ClassName} | Handle: {Handle}\n  MatchingPipeOd      = {MatchingPipeOd}\n  Length              = {Length}\n  InsulationThickness = {InsulationThickness}\n  FlangeThickness     = {FlangeThickness}\n  Position            = ({Position.X:0.###}, {Position.Y:0.###}, {Position.Z:0.###})\n  COG                 = ({CenterOfGravity.X:0.###}, {CenterOfGravity.Y:0.###}, {CenterOfGravity.Z:0.###})\n  Ports ({Ports.Count})")
+            return FormattableString.Invariant($"Class: {ClassName} | Handle: {Handle}\n  Size                = {Size}\n  Length              = {Length}\n  InsulationThickness = {InsulationThickness}\n  Position            = ({Position.X:0.###}, {Position.Y:0.###}, {Position.Z:0.###})\n  COG                 = ({CenterOfGravity.X:0.###}, {CenterOfGravity.Y:0.###}, {CenterOfGravity.Z:0.###})\n  Ports ({Ports.Count})")
                 + string.Concat(Ports.Select(p => "\n    " + p));
         }
     }

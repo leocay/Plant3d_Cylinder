@@ -39,6 +39,10 @@ namespace CreateCylinder
                 return;
             Editor ed = doc.Editor;
 
+            // Mỗi lần chạy CCL: đọc lại FlangeDiameter.csv vào bộ nhớ. Thiếu file => báo lỗi và kết thúc lệnh
+            if (!LoadFlangeDiameterTable(ed))
+                return;
+
             // 5. Chọn chế độ Single / Multi
             var pko = new PromptKeywordOptions("\nSelect mode [Single/Multi] <Single>: ", $"{KwSingle} {KwMulti}")
             {
@@ -77,6 +81,29 @@ namespace CreateCylinder
         }
 
         /// <summary>
+        /// Đọc FlangeDiameter.csv. Thiếu file / lỗi đọc: báo lỗi, trả về false (kết thúc lệnh).
+        /// Bản Debug: in toàn bộ dữ liệu đã đọc.
+        /// </summary>
+        private static bool LoadFlangeDiameterTable(Editor ed)
+        {
+            if (!FlangeDiameterTable.Load(out List<string> warnings, out string? error))
+            {
+                ed.WriteMessage($"\nError: {error}");
+                return false;
+            }
+
+            foreach (string w in warnings)
+                ed.WriteMessage($"\nWarning: {FlangeDiameterTable.FileName} - {w}");
+
+#if DEBUG
+            ed.WriteMessage($"\n[DEBUG] {FlangeDiameterTable.FileName}: {FlangeDiameterTable.Rows.Count} row(s) loaded from {FlangeDiameterTable.FilePath}");
+            foreach (var row in FlangeDiameterTable.Rows)
+                ed.WriteMessage("\n[DEBUG]   " + row);
+#endif
+            return true;
+        }
+
+        /// <summary>
         /// Nhận model sau mỗi lần chọn và tạo cylinder tương ứng.
         /// </summary>
         private static void OnAssetRead(Document doc, PipeInlineAssetInfo info)
@@ -84,15 +111,17 @@ namespace CreateCylinder
             Editor ed = doc.Editor;
             ed.WriteMessage("\n" + info);
 
-            ObjectId cylId = CylinderBuilder.Create(doc.Database, info, out string? error);
+            ObjectId cylId = CylinderBuilder.Create(doc, info, out CylinderDimensions dims, out string? error);
             if (cylId.IsNull)
             {
                 ed.WriteMessage($"\nCylinder not created: {error}");
                 return;
             }
 
-            ed.WriteMessage(FormattableString.Invariant(
-                $"\nCylinder created: L = {CylinderBuilder.GetLength(info):0.###}, R = {CylinderBuilder.GetRadius(info):0.###}"));
+            string flangeD = dims.FlangeDiameter.HasValue
+                ? FormattableString.Invariant($", Flange D = {dims.FlangeDiameter.Value:0.###}")
+                : string.Empty;
+            ed.WriteMessage(FormattableString.Invariant($"\nCylinder created: L = {dims.Length:0.###}, R = {dims.Radius:0.###}") + flangeD);
         }
     }
 }
